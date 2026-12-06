@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>受け取る種類を選ぶ｜EPISO 入荷お知らせ</title>
+<style>
+  :root { --brand: #86705a; --ink: #333; --sub: #888; --line: #e4ddd5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Hiragino Sans", "Yu Gothic", sans-serif; color: var(--ink); background: #faf8f5; }
+  main { max-width: 480px; margin: 0 auto; padding: 24px 20px 40px; }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  p.lead { font-size: 13px; color: var(--sub); line-height: 1.7; margin: 0 0 20px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  label.cat { display: flex; align-items: center; gap: 10px; padding: 14px 12px; background: #fff;
+    border: 1px solid var(--line); border-radius: 8px; font-size: 16px; cursor: pointer; user-select: none; }
+  label.cat input { width: 20px; height: 20px; accent-color: var(--brand); margin: 0; }
+  label.cat:has(input:checked) { border-color: var(--brand); background: #f3ede6; }
+  button { width: 100%; margin-top: 24px; padding: 14px; font-size: 16px; color: #fff; background: var(--brand);
+    border: 0; border-radius: 8px; }
+  button:disabled { opacity: .5; }
+  .note { font-size: 12px; color: var(--sub); line-height: 1.7; margin-top: 20px; }
+  #msg { min-height: 1.5em; font-size: 14px; color: var(--brand); margin-top: 14px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>受け取る種類</h1>
+  <p class="lead">一点物の家具が入荷したときに、チェックを付けた種類だけをお知らせいたします。いくつでもお選びいただけます。</p>
+  <div class="grid" id="grid"></div>
+  <button id="save" disabled>保存する</button>
+  <div id="msg">読み込んでいます…</div>
+  <div class="note">
+    ■ お約束<br>
+    ・お知らせするのは、お選びいただいた種類の入荷だけです<br>
+    ・店から個別にご連絡することはありません<br>
+    ・お知らせは週に1回までです<br>
+    ・すべてのチェックを外して保存すると、お知らせは止まります
+  </div>
+</main>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+  // このページに鍵やお客さまの情報は入っていません。保存はGASが受け、LINEの本人確認の印（IDトークン）で本人だけを確かめます。
+  const LIFF_ID = '2013019107-ceW3ZxiE';
+  const API = 'https://script.google.com/macros/s/AKfycbxRpDMbVgcV_E94Hw4aJ4KHfwaIrgrb-EBBmC9V4nyLjyHCheWEYaKSYqtosIUjdkyk9A/exec';
+  const CATEGORIES = ['ソファ', 'チェア', 'テーブル', '収納', '照明', '鏡', 'ラグ'];
+  const grid = document.getElementById('grid'), btn = document.getElementById('save'), msg = document.getElementById('msg');
+
+  CATEGORIES.forEach(c => {
+    const l = document.createElement('label'); l.className = 'cat';
+    l.innerHTML = '<input type="checkbox" value="' + c + '">' + c;
+    grid.appendChild(l);
+  });
+
+  async function call(body) {
+    const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action: 'liff', idToken: liff.getIDToken() }, body)) });
+    return res.json();
+  }
+
+  (async () => {
+    try {
+      await liff.init({ liffId: LIFF_ID });
+      if (!liff.isLoggedIn()) { liff.login(); return; }
+      const r = await call({});
+      if (!r.ok) throw new Error(r.error || '読み込めませんでした');
+      grid.querySelectorAll('input').forEach(i => { i.checked = r.cats.indexOf(i.value) >= 0; });
+      msg.textContent = ''; btn.disabled = false;
+    } catch (e) { msg.textContent = '読み込めませんでした。いったん閉じて、もう一度開いてください。'; }
+  })();
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true; msg.textContent = '保存しています…';
+    const cats = [...grid.querySelectorAll('input:checked')].map(i => i.value);
+    try {
+      const r = await call({ save: true, cats });
+      if (!r.ok) throw new Error(r.error);
+      const text = r.cats.length ? '受け取る種類：' + r.cats.join('・') : '入荷お知らせを停止しました';
+      msg.textContent = '保存しました。' + (r.isFriend ? '' : '友だち追加がまだの方は、追加をお願いします。');
+      try { if (liff.isInClient()) await liff.sendMessages([{ type: 'text', text }]); } catch (e) {}
+      setTimeout(() => { if (liff.isInClient()) liff.closeWindow(); }, 1200);
+    } catch (e) { msg.textContent = '保存できませんでした。もう一度お試しください。'; btn.disabled = false; }
+  });
+</script>
+</body>
+</html>

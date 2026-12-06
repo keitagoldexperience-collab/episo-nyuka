@@ -17,6 +17,7 @@
     border: 1px solid var(--line); border-radius: 8px; font-size: 16px; cursor: pointer; user-select: none; }
   label.cat input { width: 20px; height: 20px; accent-color: var(--brand); margin: 0; }
   label.cat:has(input:checked) { border-color: var(--brand); background: #f3ede6; }
+  label.cat:has(input:disabled) { opacity: .45; cursor: default; }
   button { width: 100%; margin-top: 24px; padding: 14px; font-size: 16px; color: #fff; background: var(--brand);
     border: 0; border-radius: 8px; }
   button:disabled { opacity: .5; }
@@ -49,7 +50,7 @@
 
   CATEGORIES.forEach(c => {
     const l = document.createElement('label'); l.className = 'cat';
-    l.innerHTML = '<input type="checkbox" value="' + c + '">' + c;
+    l.innerHTML = '<input type="checkbox" disabled value="' + c + '">' + c;
     grid.appendChild(l);
   });
 
@@ -65,7 +66,7 @@
       if (!liff.isLoggedIn()) { liff.login(); return; }
       const r = await call({});
       if (!r.ok) throw new Error(r.error || '読み込めませんでした');
-      grid.querySelectorAll('input').forEach(i => { i.checked = r.cats.indexOf(i.value) >= 0; });
+      grid.querySelectorAll('input').forEach(i => { i.checked = r.cats.indexOf(i.value) >= 0; i.disabled = false; });
       msg.textContent = ''; btn.disabled = false;
     } catch (e) { msg.textContent = '読み込めませんでした。いったん閉じて、もう一度開いてください。'; }
   })();
@@ -76,9 +77,7 @@
     try {
       const r = await call({ save: true, cats });
       if (!r.ok) throw new Error(r.error);
-      const text = r.cats.length ? '受け取る種類：' + r.cats.join('・') : '入荷お知らせを停止しました';
       msg.textContent = '保存しました。' + (r.isFriend ? '' : '友だち追加がまだの方は、追加をお願いします。');
-      try { if (liff.isInClient()) await liff.sendMessages([{ type: 'text', text }]); } catch (e) {}
       setTimeout(() => { if (liff.isInClient()) liff.closeWindow(); }, 1200);
     } catch (e) { msg.textContent = '保存できませんでした。もう一度お試しください。'; btn.disabled = false; }
   });
